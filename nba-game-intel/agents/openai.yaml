@@ -1,0 +1,4 @@
+interface:
+  display_name: "NBA Game Intel"
+  short_description: "Fetch ESPN NBA scores, summaries, and game details"
+  default_prompt: "Use $nba-game-intel to get today's NBA games and then summarize one game by event ID."
