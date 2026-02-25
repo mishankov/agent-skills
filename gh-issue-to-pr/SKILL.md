@@ -1,6 +1,6 @@
 ---
 name: gh-issue-to-pr
-description: Implement GitHub issues end to end using GitHub CLI and git, from forking and cloning a repository to opening a pull request. Use when asked to pick up a specific issue from GitHub and deliver a ready-to-review PR with linked issue context, commits, and validation notes.
+description: Implement GitHub issues end to end using GitHub CLI and git, from cloning a repository (and forking only when needed) to opening a pull request. Use when asked to pick up a specific issue from GitHub and deliver a ready-to-review PR with linked issue context, commits, and validation notes.
 ---
 
 # GitHub Issue To PR
@@ -16,11 +16,11 @@ Execute a reliable issue-implementation workflow for repositories hosted on GitH
 ## Workflow
 
 1. Verify environment and read issue context.
-2. Fork and clone the target repository.
+2. Clone the target repository and fork only when owner is not current user.
 3. Create an issue-specific branch.
 4. Implement changes and run relevant checks.
-5. Commit and push to the fork.
-6. Open a PR against upstream with issue linkage.
+5. Commit and push branch to `origin`.
+6. Open a PR with issue linkage.
 
 ## Step 1: Verify and Load Context
 
@@ -33,9 +33,26 @@ gh issue view <issue_number> --repo <owner/repo> --json number,title,body,labels
 
 Parse acceptance criteria, constraints, and edge cases from the issue before coding.
 
-## Step 2: Fork and Clone
+## Step 2: Clone and Conditionally Fork
 
-Prefer `gh repo fork --clone` to reduce manual setup:
+Detect current GitHub login and repository owner:
+
+```bash
+gh auth status
+gh api user -q .login
+```
+
+If `<owner>` from `<owner/repo>` is equal to current login:
+
+```bash
+cd <parent_dir>
+gh repo clone <owner/repo>
+cd <repo_name>
+```
+
+Use `origin` as the base remote for fetch/rebase/push.
+
+If `<owner>` is different from current login, fork first:
 
 ```bash
 cd <parent_dir>
@@ -43,17 +60,11 @@ gh repo fork <owner/repo> --clone --remote=true
 cd <repo_name>
 ```
 
-Ensure remotes are correct:
-
-```bash
-git remote -v
-```
-
-Expected:
+In fork mode, ensure:
 - `origin` -> personal fork
 - `upstream` -> original `<owner/repo>`
 
-If `upstream` is missing:
+If `upstream` is missing in fork mode:
 
 ```bash
 git remote add upstream https://github.com/<owner/repo>.git
@@ -61,18 +72,26 @@ git remote add upstream https://github.com/<owner/repo>.git
 
 ## Step 3: Create Branch
 
-Always branch from latest upstream default branch:
-
-```bash
-git fetch upstream
-git checkout -B main upstream/main
-git checkout -b issue-<issue_number>-<short-slug>
-```
-
-If default branch is not `main`, detect it first:
+Detect default branch:
 
 ```bash
 gh repo view <owner/repo> --json defaultBranchRef -q .defaultBranchRef.name
+```
+
+If running in fork mode, branch from latest `upstream/<default_branch>`:
+
+```bash
+git fetch upstream
+git checkout -B <default_branch> upstream/<default_branch>
+git checkout -b issue-<issue_number>-<short-slug>
+```
+
+If running in owner mode (no fork), branch from latest `origin/<default_branch>`:
+
+```bash
+git fetch origin
+git checkout -B <default_branch> origin/<default_branch>
+git checkout -b issue-<issue_number>-<short-slug>
 ```
 
 ## Step 4: Implement Issue
@@ -98,12 +117,23 @@ If there are multiple logical changes, split into separate commits.
 
 ## Step 6: Create Pull Request
 
-Open PR from fork branch to upstream default branch:
+If running in fork mode, open PR from `<your-github-login>:issue-...` to upstream:
 
 ```bash
 gh pr create \
   --repo <owner/repo> \
   --head <your-github-login>:issue-<issue_number>-<short-slug> \
+  --base <default_branch> \
+  --title "Fix #<issue_number>: <short summary>" \
+  --body "<problem/solution/testing summary>"
+```
+
+If running in owner mode, open PR from branch in the same repository:
+
+```bash
+gh pr create \
+  --repo <owner/repo> \
+  --head issue-<issue_number>-<short-slug> \
   --base <default_branch> \
   --title "Fix #<issue_number>: <short summary>" \
   --body "<problem/solution/testing summary>"
@@ -124,7 +154,7 @@ PR body must include:
 ## Output Contract
 
 Return:
-- Fork URL
+- Repo URL and fork URL (if fork was created)
 - Branch name
 - Commit SHA(s)
 - PR URL
