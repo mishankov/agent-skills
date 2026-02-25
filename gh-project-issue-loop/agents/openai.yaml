@@ -1,0 +1,4 @@
+interface:
+  display_name: "GitHub Project Issue Loop"
+  short_description: "Process available project issues in a loop using gh-issue-to-pr"
+  default_prompt: "Use $gh-project-issue-loop to pick available issues from GitHub Project #12 (owner acme-org) and implement them one by one via $gh-issue-to-pr."
