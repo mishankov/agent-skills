@@ -1,0 +1,4 @@
+interface:
+  display_name: "Code Review"
+  short_description: "Comprehensive software code review workflow"
+  default_prompt: "Use $code-review to review this pull request for bugs, regressions, security risks, and missing tests, then report prioritized findings with file/line references."

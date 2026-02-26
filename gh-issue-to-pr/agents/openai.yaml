@@ -1,4 +1,4 @@
 interface:
   display_name: "GitHub Issue To PR"
   short_description: "Implement GitHub issues end to end with gh CLI"
-  default_prompt: "Use $gh-issue-to-pr to implement issue #123 from a GitHub repo and open a PR."
+  default_prompt: "Use $gh-issue-to-pr to implement issue #123 from a GitHub repo, run $code-review on the branch diff, fix blocker findings, and then open a PR."

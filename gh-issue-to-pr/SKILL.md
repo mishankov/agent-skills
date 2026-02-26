@@ -1,6 +1,6 @@
 ---
 name: gh-issue-to-pr
-description: Implement GitHub issues end to end using GitHub CLI and git, from cloning a repository (and forking only when needed) to opening a pull request. Use when asked to pick up a specific issue from GitHub and deliver a ready-to-review PR with linked issue context, commits, and validation notes.
+description: Implement GitHub issues end to end using GitHub CLI and git, from cloning a repository (and forking only when needed) to opening a pull request. Use when asked to pick up a specific issue from GitHub and deliver a ready-to-review PR with linked issue context, commits, validation notes, and a pre-PR quality pass via $code-review.
 ---
 
 # GitHub Issue To PR
@@ -19,8 +19,10 @@ Execute a reliable issue-implementation workflow for repositories hosted on GitH
 2. Clone the target repository and fork only when owner is not current user.
 3. Create an issue-specific branch.
 4. Implement changes and run relevant checks.
-5. Commit and push branch to `origin`.
-6. Open a PR with issue linkage.
+5. Commit local changes.
+6. Run `$code-review` on the branch diff and address material findings.
+7. Push branch to `origin`.
+8. Open a PR with issue linkage.
 
 ## Step 1: Verify and Load Context
 
@@ -103,19 +105,36 @@ git checkout -b issue-<issue_number>-<short-slug>
 
 Capture key verification results for PR description.
 
-## Step 5: Commit and Push
+## Step 5: Commit Locally
 
 Use clear, issue-linked commits:
 
 ```bash
 git add -A
 git commit -m "Fix #<issue_number>: <short summary>"
-git push -u origin issue-<issue_number>-<short-slug>
 ```
 
 If there are multiple logical changes, split into separate commits.
 
-## Step 6: Create Pull Request
+## Step 6: Run `$code-review` Before PR
+
+Invoke `$code-review` on the diff between `<default_branch>` and `issue-<issue_number>-<short-slug>`.
+
+Review expectations:
+- Report findings with severity and file/line evidence.
+- Treat `P0` and `P1` findings as blockers.
+- Resolve blocker findings and rerun relevant checks.
+- For unresolved `P2`/`P3`, document rationale in the PR body.
+
+## Step 7: Push Branch
+
+Push only after local checks and blocker review findings are resolved:
+
+```bash
+git push -u origin issue-<issue_number>-<short-slug>
+```
+
+## Step 8: Create Pull Request
 
 If running in fork mode, open PR from `<your-github-login>:issue-...` to upstream:
 
@@ -143,6 +162,7 @@ PR body must include:
 - Issue link and closing keyword (`Closes #<issue_number>`)
 - Summary of what changed
 - Testing/validation performed
+- `$code-review` summary (blockers fixed, remaining risks if any)
 - Known limitations or follow-ups (if any)
 
 ## Failure Handling
@@ -150,6 +170,7 @@ PR body must include:
 - Missing permissions to fork/push: report exact `gh`/`git` error and stop.
 - Issue lacks clear acceptance criteria: summarize ambiguity and request clarification before implementation.
 - Failing checks: do not create PR until failures are addressed or explicitly documented and accepted.
+- Unresolved `$code-review` blockers (`P0`/`P1`): do not create PR.
 
 ## Output Contract
 
@@ -159,3 +180,4 @@ Return:
 - Commit SHA(s)
 - PR URL
 - Short test/check summary
+- `$code-review` outcome summary (fixed blockers + any accepted residual risks)
