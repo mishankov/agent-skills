@@ -16,7 +16,7 @@ Execute a reliable issue-implementation workflow for repositories hosted on GitH
 ## Workflow
 
 1. Verify environment and read issue context.
-2. Clone the target repository and fork only when owner is not current user.
+2. Reuse the current checkout when already in the target repository; otherwise clone or fork only when needed based on upstream push access.
 3. Create an issue-specific branch.
 4. Implement changes and run relevant checks.
 5. Commit local changes.
@@ -37,14 +37,25 @@ Parse acceptance criteria, constraints, and edge cases from the issue before cod
 
 ## Step 2: Clone and Conditionally Fork
 
-Detect current GitHub login and repository owner:
+Detect current GitHub login, whether the authenticated user can push to the upstream repository, and whether the current working directory is already a checkout for the target repository:
 
 ```bash
 gh auth status
 gh api user -q .login
+gh api repos/<owner>/<repo> -q '.permissions.push'
+git rev-parse --show-toplevel
+git remote get-url origin
+git remote get-url upstream
 ```
 
-If `<owner>` from `<owner/repo>` is equal to current login:
+If the current working directory is already the target checkout, stay in that repository and skip clone/fork. Treat either of these as an existing target checkout:
+
+- `origin` points to `<owner>/<repo>`
+- `upstream` points to `<owner>/<repo>` (for an existing fork checkout)
+
+If `git rev-parse` or the remote checks fail, treat the current working directory as not already being the target checkout.
+
+If the current working directory is not already the target checkout and `.permissions.push` is `true`, clone the upstream repository directly even when `<owner>` is different from current login:
 
 ```bash
 cd <parent_dir>
@@ -52,9 +63,9 @@ gh repo clone <owner/repo>
 cd <repo_name>
 ```
 
-Use `origin` as the base remote for fetch/rebase/push.
+Use `origin` as the base remote for fetch/rebase/push/PR head.
 
-If `<owner>` is different from current login, fork first:
+If the current working directory is not already the target checkout and `.permissions.push` is `false`, fork first:
 
 ```bash
 cd <parent_dir>
@@ -88,7 +99,7 @@ git checkout -B <default_branch> upstream/<default_branch>
 git checkout -b issue-<issue_number>-<short-slug>
 ```
 
-If running in owner mode (no fork), branch from latest `origin/<default_branch>`:
+If running with direct push access to upstream, branch from latest `origin/<default_branch>`:
 
 ```bash
 git fetch origin
@@ -147,7 +158,7 @@ gh pr create \
   --body "<problem/solution/testing summary>"
 ```
 
-If running in owner mode, open PR from branch in the same repository:
+If running with direct push access to upstream, open PR from branch in the same repository:
 
 ```bash
 gh pr create \
