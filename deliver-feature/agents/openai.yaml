@@ -1,0 +1,4 @@
+interface:
+  display_name: "Deliver Feature"
+  short_description: "Guide PRD-to-code delivery workflow"
+  default_prompt: "Use $deliver-feature to turn this feature idea into a PRD and plan, implement it, and loop on review findings until the work is ready."
